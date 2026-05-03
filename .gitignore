@@ -1,0 +1,48 @@
+# --- Claude Code working files ---
+.claude/logs/*
+!.claude/logs/.gitkeep
+.claude/auto-memory/
+.claude/backups/
+.claude/tasks/
+.claude/settings.local.json
+
+# --- .NET ---
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+appsettings.Local.json
+appsettings.Development.json
+
+# --- Node / Vite / React ---
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+.env
+.env.local
+.env.*.local
+
+# --- IDE ---
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+
+# --- Logs ---
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
