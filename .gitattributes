@@ -1,0 +1,15 @@
+# Auto-detect text files and normalize line endings
+* text=auto
+
+# Force LF for shell scripts (kritiskt för Git Bash på Windows)
+*.sh text eol=lf
+
+# Force LF för Claude Code-config (hooks parsar JSON, ingen tolerans för BOM)
+.claude/**/*.json text eol=lf
+.claude/**/*.md text eol=lf
+
+# Binärt
+*.png binary
+*.jpg binary
+*.pdf binary
+*.db binary
