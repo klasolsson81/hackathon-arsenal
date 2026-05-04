@@ -1,0 +1,136 @@
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Configuration;
+using StudyBuddy.Application.Common.Interfaces;
+using StudyBuddy.Application.DTOs;
+
+namespace StudyBuddy.Infrastructure.Services;
+
+public class AnthropicQuizGenerator(HttpClient httpClient, IConfiguration config) : IAiQuizGenerator
+{
+    private const string ApiUrl = "https://api.anthropic.com/v1/messages";
+    private const string Model = "claude-sonnet-4-6";
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
+    public async Task<GeneratedQuizDto> GenerateQuizAsync(string content, CancellationToken cancellationToken = default)
+    {
+        var apiKey = config["Anthropic:ApiKey"]
+            ?? throw new InvalidOperationException("Anthropic:ApiKey is not configured");
+
+        var prompt = BuildPrompt(content);
+        var requestBody = new
+        {
+            model = Model,
+            max_tokens = 2048,
+            system = "Du är en pedagog som skapar quiz-frågor på svenska. Du svarar ALLTID med JSON och ingenting annat.",
+            messages = new[]
+            {
+                new { role = "user", content = prompt }
+            }
+        };
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, ApiUrl);
+        request.Headers.Add("x-api-key", apiKey);
+        request.Headers.Add("anthropic-version", "2023-06-01");
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(requestBody, JsonOptions),
+            Encoding.UTF8,
+            "application/json");
+
+        var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        var responseJson = await response.Content.ReadAsStringAsync(cancellationToken);
+        return ParseResponse(responseJson);
+    }
+
+    private static string BuildPrompt(string content) =>
+        $$"""
+        Analysera följande kursmaterial och skapa quiz-frågor.
+
+        Material:
+        {{content}}
+
+        Svara EXAKT med följande JSON-format (inga andra tecken):
+        {
+          "concepts": [
+            {"name": "Konceptnamn", "description": "Kort beskrivning"}
+          ],
+          "questions": [
+            {
+              "text": "Frågetext",
+              "options": ["Alt 1", "Alt 2", "Alt 3", "Alt 4"],
+              "correctOptionIndex": 0,
+              "explanation": "Förklaring varför svaret är rätt"
+            }
+          ]
+        }
+
+        Krav:
+        - Skapa 5-8 frågor
+        - Varje fråga har exakt 4 svarsalternativ
+        - correctOptionIndex är 0-baserat index (0-3)
+        - Frågor och svar på svenska
+        - Fokusera på de viktigaste koncepten i materialet
+        """;
+
+    private static GeneratedQuizDto ParseResponse(string responseJson)
+    {
+        using var doc = JsonDocument.Parse(responseJson);
+        var root = doc.RootElement;
+
+        var textContent = root
+            .GetProperty("content")[0]
+            .GetProperty("text")
+            .GetString() ?? throw new InvalidOperationException("No text in response");
+
+        // Strip markdown code blocks if present
+        var json = textContent.Trim();
+        if (json.StartsWith("```json")) json = json[7..];
+        if (json.StartsWith("```")) json = json[3..];
+        if (json.EndsWith("```")) json = json[..^3];
+        json = json.Trim();
+
+        using var quizDoc = JsonDocument.Parse(json);
+        var quizRoot = quizDoc.RootElement;
+
+        var concepts = new List<ConceptDto>();
+        if (quizRoot.TryGetProperty("concepts", out var conceptsEl))
+        {
+            foreach (var c in conceptsEl.EnumerateArray())
+            {
+                concepts.Add(new ConceptDto(
+                    c.GetProperty("name").GetString() ?? "",
+                    c.GetProperty("description").GetString() ?? ""));
+            }
+        }
+
+        var questions = new List<QuestionDto>();
+        if (quizRoot.TryGetProperty("questions", out var questionsEl))
+        {
+            foreach (var q in questionsEl.EnumerateArray())
+            {
+                var optionsEl = q.GetProperty("options");
+                var options = optionsEl.EnumerateArray()
+                    .Select(o => o.GetString() ?? "")
+                    .ToArray();
+
+                questions.Add(new QuestionDto(
+                    Guid.NewGuid(),
+                    q.GetProperty("text").GetString() ?? "",
+                    options,
+                    q.GetProperty("correctOptionIndex").GetInt32(),
+                    q.GetProperty("explanation").GetString() ?? ""));
+            }
+        }
+
+        return new GeneratedQuizDto(concepts, questions);
+    }
+}

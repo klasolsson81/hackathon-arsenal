@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/StudyBuddy.Api/StudyBuddy.Api.csproj" />
+    <Project Path="src/StudyBuddy.Application/StudyBuddy.Application.csproj" />
+    <Project Path="src/StudyBuddy.Domain/StudyBuddy.Domain.csproj" />
+    <Project Path="src/StudyBuddy.Infrastructure/StudyBuddy.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/StudyBuddy.Application.Tests/StudyBuddy.Application.Tests.csproj" />
+  </Folder>
+</Solution>
