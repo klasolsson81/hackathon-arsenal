@@ -81,6 +81,41 @@ public class AnthropicQuizGenerator(HttpClient httpClient, IConfiguration config
         - Fokusera på de viktigaste koncepten i materialet
         """;
 
+    public async Task<string> ExplainAsync(string questionText, string correctAnswer, string wrongAnswer, CancellationToken cancellationToken = default)
+    {
+        var apiKey = config["Anthropic:ApiKey"]
+            ?? throw new InvalidOperationException("Anthropic:ApiKey is not configured");
+
+        var requestBody = new
+        {
+            model = Model,
+            max_tokens = 256,
+            system = "Du är en hjälpsam lärare. Förklara kort och enkelt på svenska. Svara med ren text, ingen JSON.",
+            messages = new[]
+            {
+                new { role = "user", content = $"Fråga: {questionText}\nRätt svar: {correctAnswer}\nStudenten svarade: {wrongAnswer}\n\nFörklara varför '{correctAnswer}' är rätt på ett enkelt och pedagogiskt sätt (max 3 meningar)." }
+            }
+        };
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, ApiUrl);
+        request.Headers.Add("x-api-key", apiKey);
+        request.Headers.Add("anthropic-version", "2023-06-01");
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(requestBody, JsonOptions),
+            Encoding.UTF8,
+            "application/json");
+
+        var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        var responseJson = await response.Content.ReadAsStringAsync(cancellationToken);
+        using var doc = JsonDocument.Parse(responseJson);
+        return doc.RootElement
+            .GetProperty("content")[0]
+            .GetProperty("text")
+            .GetString() ?? $"Rätt svar är: {correctAnswer}.";
+    }
+
     private static GeneratedQuizDto ParseResponse(string responseJson)
     {
         using var doc = JsonDocument.Parse(responseJson);

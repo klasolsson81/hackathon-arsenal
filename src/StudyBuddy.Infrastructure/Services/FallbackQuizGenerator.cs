@@ -53,4 +53,7 @@ public class FallbackQuizGenerator : IAiQuizGenerator
 
         return Task.FromResult(new GeneratedQuizDto(concepts, questions));
     }
+
+    public Task<string> ExplainAsync(string questionText, string correctAnswer, string wrongAnswer, CancellationToken cancellationToken = default)
+        => Task.FromResult($"Rätt svar är \"{correctAnswer}\". Ditt svar \"{wrongAnswer}\" var inte korrekt för den här frågan.");
 }

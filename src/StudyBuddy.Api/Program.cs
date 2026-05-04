@@ -35,5 +35,6 @@ using (var scope = app.Services.CreateScope())
 
 app.MapCourseEndpoints();
 app.MapAttemptEndpoints();
+app.MapDemoEndpoints();
 
 app.Run();

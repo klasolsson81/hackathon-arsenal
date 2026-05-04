@@ -2,6 +2,7 @@ using Mediator;
 using Microsoft.EntityFrameworkCore;
 using StudyBuddy.Application.Common;
 using StudyBuddy.Application.Common.Interfaces;
+using StudyBuddy.Application.DTOs;
 using StudyBuddy.Domain.Entities;
 
 namespace StudyBuddy.Application.Courses.Commands.AddMaterial;
@@ -32,7 +33,15 @@ public sealed class AddMaterialHandler(
 
         db.Materials.Add(material);
 
-        var generated = await aiQuizGenerator.GenerateQuizAsync(command.Content, ct);
+        GeneratedQuizDto generated;
+        try
+        {
+            generated = await aiQuizGenerator.GenerateQuizAsync(command.Content, ct);
+        }
+        catch (Exception ex)
+        {
+            return Result.Failure<Guid>("AI_ERROR", $"Quiz generation failed: {ex.Message}");
+        }
 
         var quiz = new Quiz
         {

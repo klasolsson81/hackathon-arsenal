@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using StudyBuddy.Application.Common.Interfaces;
 using StudyBuddy.Infrastructure.Persistence;
 using StudyBuddy.Infrastructure.Services;
+using YoutubeExplode;
 
 namespace StudyBuddy.Infrastructure;
 
@@ -20,12 +21,18 @@ public static class DependencyInjection
         var apiKey = config["Anthropic:ApiKey"];
         if (!string.IsNullOrWhiteSpace(apiKey))
         {
-            services.AddHttpClient<IAiQuizGenerator, AnthropicQuizGenerator>();
+            services.AddHttpClient<IAiQuizGenerator, AnthropicQuizGenerator>(client =>
+                client.Timeout = TimeSpan.FromSeconds(30));
         }
         else
         {
             services.AddScoped<IAiQuizGenerator, FallbackQuizGenerator>();
         }
+
+        services.AddSingleton<YoutubeClient>();
+        services.AddScoped<IYoutubeTranscriptFetcher, YoutubeTranscriptFetcher>();
+
+        services.AddHttpClient<IGithubContentFetcher, GithubContentFetcher>();
 
         return services;
     }

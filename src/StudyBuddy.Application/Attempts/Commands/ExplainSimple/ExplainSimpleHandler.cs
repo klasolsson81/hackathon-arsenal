@@ -20,22 +20,17 @@ public sealed class ExplainSimpleHandler(IAppDbContext db, IAiQuizGenerator aiGe
 
         var selectedOption = command.SelectedOptionIndex >= 0 && command.SelectedOptionIndex < question.Options.Length
             ? question.Options[command.SelectedOptionIndex]
-            : "unknown";
+            : "okänt svar";
         var correctOption = question.Options[question.CorrectOptionIndex];
-
-        var prompt = $"Explain in simple terms why '{correctOption}' is the correct answer to: '{question.Text}'. The user answered '{selectedOption}'. Keep it brief and easy to understand.";
 
         try
         {
-            var result = await aiGenerator.GenerateQuizAsync(prompt, ct);
-            var explanation = result.Questions.FirstOrDefault()?.Explanation
-                ?? $"The correct answer is '{correctOption}'. {question.Explanation}";
+            var explanation = await aiGenerator.ExplainAsync(question.Text, correctOption, selectedOption, ct);
             return Result.Success(new SimpleExplanationDto(explanation));
         }
         catch
         {
-            var fallback = $"The correct answer is '{correctOption}'. {question.Explanation}";
-            return Result.Success(new SimpleExplanationDto(fallback));
+            return Result.Success(new SimpleExplanationDto($"Rätt svar: {correctOption}. {question.Explanation}"));
         }
     }
 }

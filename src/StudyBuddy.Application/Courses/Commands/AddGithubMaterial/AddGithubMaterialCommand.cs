@@ -1,0 +1,6 @@
+using Mediator;
+using StudyBuddy.Application.Common;
+
+namespace StudyBuddy.Application.Courses.Commands.AddGithubMaterial;
+
+public sealed record AddGithubMaterialCommand(Guid CourseId, string RepoUrl) : ICommand<Result<Guid>>;

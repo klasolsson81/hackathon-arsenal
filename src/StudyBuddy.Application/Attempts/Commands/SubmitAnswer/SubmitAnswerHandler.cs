@@ -18,6 +18,11 @@ public sealed class SubmitAnswerHandler(IAppDbContext db, IDateTimeProvider time
         if (attempt is null)
             return Result.Failure<AnswerResultDto>("NOT_FOUND", $"Attempt {command.AttemptId} not found");
 
+        var alreadyAnswered = await db.AttemptAnswers
+            .AnyAsync(a => a.AttemptId == command.AttemptId && a.QuestionId == command.QuestionId, ct);
+        if (alreadyAnswered)
+            return Result.Failure<AnswerResultDto>("DUPLICATE", "This question has already been answered in this attempt");
+
         var question = await db.Questions
             .FirstOrDefaultAsync(q => q.Id == command.QuestionId, ct);
 

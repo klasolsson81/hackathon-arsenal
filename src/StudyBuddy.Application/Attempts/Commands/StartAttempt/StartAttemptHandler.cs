@@ -12,13 +12,17 @@ public sealed class StartAttemptHandler(IAppDbContext db, IDateTimeProvider time
 {
     public async ValueTask<Result<AttemptDto>> Handle(StartAttemptCommand command, CancellationToken ct)
     {
+        var courseExists = await db.Courses.AnyAsync(c => c.Id == command.CourseId, ct);
+        if (!courseExists)
+            return Result.Failure<AttemptDto>("NOT_FOUND", $"Course {command.CourseId} not found");
+
         var questions = await db.Questions
             .AsNoTracking()
             .Where(q => q.Quiz!.CourseId == command.CourseId)
             .ToListAsync(ct);
 
         if (questions.Count == 0)
-            return Result.Failure<AttemptDto>("NOT_FOUND", "No questions found for this course");
+            return Result.Failure<AttemptDto>("NO_QUESTIONS", "This course has no questions yet. Add some material first.");
 
         var attempt = new Attempt
         {
