@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
-import { useCourse, useAddMaterial, useAddYoutubeMaterial, useAddGithubMaterial, useAddPdfMaterial, useStartAttempt, useMaterials, useDeleteMaterial } from '@/hooks/useCourses'
+import { useCourse, useAddMaterial, useAddYoutubeMaterial, useAddGithubMaterial, useAddPdfMaterial, useGenerateQuiz, useStartAttempt, useMaterials, useDeleteMaterial } from '@/hooks/useCourses'
 import { ApiError } from '@/lib/api'
 import { Icon } from '@/components/Icon'
 import type { IconName } from '@/components/Icon'
@@ -20,7 +20,7 @@ function relativeTime(iso: string): string {
   return `${days} dag${days === 1 ? '' : 'ar'} sedan`
 }
 
-const MATERIAL_ERROR_MESSAGES: Record<string, string> = {
+const ERROR_MESSAGES: Record<string, string> = {
   NO_CAPTIONS:  'Videon saknar undertexter. Prova en video med CC aktiverat.',
   YOUTUBE_ERROR:'Kunde inte hämta videon. Kontrollera att den är publik.',
   NO_CONTENT:   'Repot saknar README eller Markdown-filer.',
@@ -31,9 +31,12 @@ const MATERIAL_ERROR_MESSAGES: Record<string, string> = {
   PDF_ERROR:    'Kunde inte läsa PDF:en — den kan vara skadad.',
   AI_ERROR:     'AI-genereringen misslyckades. Försök igen.',
   NOT_FOUND:    'Kursen hittades inte.',
+  NO_QUIZ:      'Inget quiz finns. Generera ett quiz först från ditt material.',
+  NO_MATERIAL:  'Inget material att generera quiz från. Lägg till material först.',
 }
 
 type TabId = 'pdf' | 'youtube' | 'github' | 'text'
+type QuizPhase = 'idle' | 'generating' | 'starting'
 
 const TABS: { id: TabId; label: string; icon: 'pdf' | 'youtube' | 'github' | 'text' }[] = [
   { id: 'pdf',     label: 'PDF',     icon: 'pdf' },
@@ -50,33 +53,31 @@ export default function CourseInputPage() {
   const addYoutubeMaterial = useAddYoutubeMaterial(courseId!)
   const addGithubMaterial = useAddGithubMaterial(courseId!)
   const addPdfMaterial = useAddPdfMaterial(courseId!)
+  const generateQuiz = useGenerateQuiz(courseId!)
   const startAttempt = useStartAttempt(courseId!)
   const { data: materials, isLoading: materialsLoading } = useMaterials(courseId!)
   const deleteMaterial = useDeleteMaterial(courseId!)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   const [tab, setTab] = useState<TabId>('pdf')
   const [text, setText] = useState('')
   const [urlInput, setUrlInput] = useState('')
   const [pdfFile, setPdfFile] = useState<File | null>(null)
-  const [addedQuizId, setAddedQuizId] = useState<string | null>(null)
   const [phase, setPhase] = useState<'idle' | 'adding' | 'done'>('idle')
   const [materialError, setMaterialError] = useState<string | null>(null)
-  const [attemptError, setAttemptError] = useState<string | null>(null)
+  const [quizPhase, setQuizPhase] = useState<QuizPhase>('idle')
+  const [quizError, setQuizError] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const pdfInputRef = useRef<HTMLInputElement>(null)
 
   const words = text.trim() ? text.trim().split(/\s+/).length : 0
   const chars = text.length
   const estimatedQuestions = Math.max(0, Math.min(12, Math.floor(words / 40)))
+  const hasQuiz = (course?.quizzes?.length ?? 0) > 0
+  const hasMaterial = (materials?.length ?? 0) > 0
 
-  const addedQuiz = addedQuizId ? course?.quizzes?.find(q => q.id === addedQuizId) : null
-  const addedCount = addedQuiz?.questionCount
-
-  function resolveApiError(err: unknown): string {
-    if (err instanceof ApiError) {
-      return MATERIAL_ERROR_MESSAGES[err.code] ?? err.message
-    }
+  function resolveError(err: unknown): string {
+    if (err instanceof ApiError) return ERROR_MESSAGES[err.code] ?? err.message
     return err instanceof Error ? err.message : 'Något gick fel'
   }
 
@@ -86,34 +87,48 @@ export default function CourseInputPage() {
     setMaterialError(null)
 
     try {
-      let result: { quizId: string }
       if (tab === 'pdf' && pdfFile) {
-        result = await addPdfMaterial.mutateAsync({ file: pdfFile })
+        await addPdfMaterial.mutateAsync({ file: pdfFile })
       } else if (tab === 'text') {
-        result = await addMaterial.mutateAsync({ type: 'Text', content: text.trim() })
+        await addMaterial.mutateAsync({ type: 'Text', content: text.trim() })
       } else if (tab === 'youtube') {
-        result = await addYoutubeMaterial.mutateAsync({ youtubeUrl: urlInput.trim() })
+        await addYoutubeMaterial.mutateAsync({ youtubeUrl: urlInput.trim() })
       } else if (tab === 'github') {
-        result = await addGithubMaterial.mutateAsync({ repoUrl: urlInput.trim() })
+        await addGithubMaterial.mutateAsync({ repoUrl: urlInput.trim() })
       } else {
         setPhase('idle')
         return
       }
-      setAddedQuizId(result.quizId)
       setPhase('done')
     } catch (err) {
-      setMaterialError(resolveApiError(err))
+      setMaterialError(resolveError(err))
       setPhase('idle')
     }
   }
 
-  async function handleStartQuiz() {
-    setAttemptError(null)
+  async function handleGenerateQuiz() {
+    setQuizError(null)
+    setQuizPhase('generating')
+    try {
+      await generateQuiz.mutateAsync()
+      setQuizPhase('starting')
+      const attempt = await startAttempt.mutateAsync()
+      navigate(`/attempts/${attempt.id}`)
+    } catch (err) {
+      setQuizError(resolveError(err))
+      setQuizPhase('idle')
+    }
+  }
+
+  async function handleStartAttempt() {
+    setQuizError(null)
+    setQuizPhase('starting')
     try {
       const attempt = await startAttempt.mutateAsync()
       navigate(`/attempts/${attempt.id}`)
     } catch (err) {
-      setAttemptError(err instanceof Error ? err.message : 'Kunde inte starta quiz')
+      setQuizError(resolveError(err))
+      setQuizPhase('idle')
     }
   }
 
@@ -132,7 +147,6 @@ export default function CourseInputPage() {
     setText('')
     setUrlInput('')
     setPdfFile(null)
-    setAddedQuizId(null)
     setMaterialError(null)
     if (pdfInputRef.current) pdfInputRef.current.value = ''
   }
@@ -141,7 +155,7 @@ export default function CourseInputPage() {
     addMaterial.isPending || addYoutubeMaterial.isPending ||
     addGithubMaterial.isPending || addPdfMaterial.isPending
 
-  const isAddDisabled = phase === 'adding' || isAnyMutationPending ||
+  const isAddDisabled = phase === 'adding' || isAnyMutationPending || quizPhase !== 'idle' ||
     (tab === 'pdf' && !pdfFile) ||
     (tab === 'text' && words < 20) ||
     (tab === 'youtube' && !urlInput.trim()) ||
@@ -191,7 +205,7 @@ export default function CourseInputPage() {
           </div>
           <h1 className="page-head__title">Lägg till material</h1>
           <div className="page-head__sub">
-            Ladda upp en PDF, länka en YouTube-video eller GitHub-repo — vi genererar 6–12 frågor som du kan plugga på när du vill.
+            Ladda upp källa — generera sedan quiz när du är redo.
           </div>
         </div>
         <div className="page-head__actions">
@@ -200,178 +214,224 @@ export default function CourseInputPage() {
       </header>
 
       <div className="input-form-wrap">
-          {/* Course display */}
-          <div className="field-block">
-            <label className="field-label">Kurs</label>
-            <div className="field-display">{course?.name}</div>
+        {/* Course display */}
+        <div className="field-block">
+          <label className="field-label">Kurs</label>
+          <div className="field-display">{course?.name}</div>
+        </div>
+
+        {/* Source tabs */}
+        <div className="field-block">
+          <label className="field-label">Källtyp</label>
+          <div className="tabs" role="tablist">
+            {TABS.map(t => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={tab === t.id}
+                className={'tab' + (tab === t.id ? ' active' : '')}
+                onClick={() => { setTab(t.id); setMaterialError(null) }}
+              >
+                <span className="tab__icon"><Icon name={t.icon} size={13} /></span>
+                {t.label}
+              </button>
+            ))}
           </div>
+        </div>
 
-          {/* Source tabs */}
+        {/* Content input */}
+        <form onSubmit={handleAdd}>
           <div className="field-block">
-            <label className="field-label">Källtyp</label>
-            <div className="tabs" role="tablist">
-              {TABS.map(t => (
-                <button
-                  key={t.id}
-                  role="tab"
-                  aria-selected={tab === t.id}
-                  className={'tab' + (tab === t.id ? ' active' : '')}
-                  onClick={() => { setTab(t.id); setMaterialError(null) }}
-                >
-                  <span className="tab__icon"><Icon name={t.icon} size={13} /></span>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
+            <label className="field-label" htmlFor="material-input">
+              {tab === 'pdf'     && 'PDF-fil'}
+              {tab === 'youtube' && 'YouTube-länk'}
+              {tab === 'github'  && 'GitHub-repo eller fil-URL'}
+              {tab === 'text'    && 'Material'}
+            </label>
 
-          {/* Content input */}
-          <form onSubmit={handleAdd}>
-            <div className="field-block">
-              <label className="field-label" htmlFor="material-input">
-                {tab === 'pdf'     && 'PDF-fil'}
-                {tab === 'youtube' && 'YouTube-länk'}
-                {tab === 'github'  && 'GitHub-repo eller fil-URL'}
-                {tab === 'text'    && 'Material'}
-              </label>
-
-              {tab === 'pdf' && (
-                <>
-                  <input
-                    ref={pdfInputRef}
-                    id="material-input"
-                    type="file"
-                    accept="application/pdf"
-                    style={{ display: 'none' }}
-                    disabled={phase === 'adding'}
-                    onChange={e => {
-                      const f = e.target.files?.[0] ?? null
-                      setPdfFile(f)
-                      setMaterialError(null)
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className={'drop-zone' + (pdfFile ? ' drop-zone--selected' : '')}
-                    disabled={phase === 'adding'}
-                    onClick={() => pdfInputRef.current?.click()}
-                  >
-                    <div className="drop-zone__icon">
-                      <Icon name={pdfFile ? 'pdf' : 'upload'} size={18} />
-                    </div>
-                    {pdfFile ? (
-                      <>
-                        <div className="drop-zone__title">{pdfFile.name}</div>
-                        <div className="drop-zone__sub">
-                          {(pdfFile.size / 1024 / 1024).toFixed(1)} MB — klicka för att byta
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="drop-zone__title">Klicka för att välja PDF</div>
-                        <div className="drop-zone__sub">eller dra och släpp — max 10 MB</div>
-                      </>
-                    )}
-                  </button>
-                  <div className="field-help">Vi extraherar texten och genererar frågor från innehållet.</div>
-                </>
-              )}
-
-              {tab === 'text' && (
-                <>
-                  <textarea
-                    ref={textareaRef}
-                    id="material-input"
-                    className="textarea"
-                    value={text}
-                    onChange={e => setText(e.target.value)}
-                    disabled={phase === 'adding'}
-                    placeholder="Klistra in föreläsningsanteckningar, ett kapitel ur kursboken, eller skriv själv. Minst ~200 ord ger bäst frågor."
-                  />
-                  <div className="field-help">Stödjer Markdown och vanlig text. Längre material = fler frågor.</div>
-                </>
-              )}
-
-              {(tab === 'youtube' || tab === 'github') && (
-                <>
-                  <input
-                    id="material-input"
-                    className="text-input"
-                    value={urlInput}
-                    onChange={e => setUrlInput(e.target.value)}
-                    placeholder={tab === 'youtube' ? 'https://youtube.com/watch?v=...' : 'https://github.com/owner/repo'}
-                    disabled={phase === 'adding'}
-                  />
-                  <div className="field-help">
-                    {tab === 'youtube'
-                      ? 'Vi transkriberar videon och bygger frågor från innehållet.'
-                      : 'Vi läser README + valda filer och genererar tekniska frågor.'}
-                  </div>
-                </>
-              )}
-            </div>
-
-            {materialError && <p className="error-msg" role="alert">{materialError}</p>}
-
-            {phase !== 'done' && (
-              <div className="input-foot">
-                <div className="input-foot__meta">
-                  {tab === 'text' ? (
-                    <>
-                      <span><strong>{words}</strong> ord</span>
-                      <span><strong>{chars}</strong> tecken</span>
-                      <span>~ <strong>{estimatedQuestions}</strong> frågor</span>
-                    </>
-                  ) : (
-                    <span>Materialet sparas i ditt kursbibliotek. Starta quiz när du är redo.</span>
-                  )}
-                </div>
-                <button
-                  type="submit"
-                  className="btn btn--primary btn--lg"
-                  disabled={isAddDisabled}
-                >
-                  {phase === 'adding'
-                    ? <><span className="spinner" /> Lägger till...</>
-                    : <><Icon name="plus" size={14} /> Lägg till material</>
-                  }
-                </button>
-              </div>
-            )}
-          </form>
-
-          {phase === 'adding' && (
-            <p className="adding-progress" role="status">
-              AI extraherar koncept och genererar frågor (10–30 sek)
-            </p>
-          )}
-
-          {/* Success state — shown after material is added */}
-          {phase === 'done' && (
-            <div className="material-success">
-              <div className="material-success__msg">
-                {addedCount != null
-                  ? <>{addedCount} {addedCount === 1 ? 'fråga tillagd' : 'frågor tillagda'} i kursen.</>
-                  : <>Material tillagt — frågor genererades i kursen.</>
-                }
-              </div>
-              {attemptError && <p className="error-msg" role="alert" style={{ marginBottom: 12 }}>{attemptError}</p>}
-              <div className="material-success__actions">
-                <button type="button" className="btn btn--secondary btn--lg" onClick={handleReset}>
-                  Lägg till mer material
-                </button>
+            {tab === 'pdf' && (
+              <>
+                <input
+                  ref={pdfInputRef}
+                  id="material-input"
+                  type="file"
+                  accept="application/pdf"
+                  style={{ display: 'none' }}
+                  disabled={phase === 'adding'}
+                  onChange={e => {
+                    const f = e.target.files?.[0] ?? null
+                    setPdfFile(f)
+                    setMaterialError(null)
+                  }}
+                />
                 <button
                   type="button"
-                  className="btn btn--primary btn--lg"
-                  onClick={handleStartQuiz}
-                  disabled={startAttempt.isPending}
+                  className={'drop-zone' + (pdfFile ? ' drop-zone--selected' : '')}
+                  disabled={phase === 'adding'}
+                  onClick={() => pdfInputRef.current?.click()}
                 >
-                  {startAttempt.isPending ? 'Startar...' : <><Icon name="play" size={14} /> Starta quiz nu</>}
+                  <div className="drop-zone__icon">
+                    <Icon name={pdfFile ? 'pdf' : 'upload'} size={18} />
+                  </div>
+                  {pdfFile ? (
+                    <>
+                      <div className="drop-zone__title">{pdfFile.name}</div>
+                      <div className="drop-zone__sub">
+                        {(pdfFile.size / 1024 / 1024).toFixed(1)} MB — klicka för att byta
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="drop-zone__title">Klicka för att välja PDF</div>
+                      <div className="drop-zone__sub">eller dra och släpp — max 10 MB</div>
+                    </>
+                  )}
                 </button>
+                <div className="field-help">Vi extraherar texten och använder den vid quiz-generering.</div>
+              </>
+            )}
+
+            {tab === 'text' && (
+              <>
+                <textarea
+                  ref={textareaRef}
+                  id="material-input"
+                  className="textarea"
+                  value={text}
+                  onChange={e => setText(e.target.value)}
+                  disabled={phase === 'adding'}
+                  placeholder="Klistra in föreläsningsanteckningar, ett kapitel ur kursboken, eller skriv själv. Minst ~200 ord ger bäst frågor."
+                />
+                <div className="field-help">Stödjer Markdown och vanlig text. Längre material = fler frågor.</div>
+              </>
+            )}
+
+            {(tab === 'youtube' || tab === 'github') && (
+              <>
+                <input
+                  id="material-input"
+                  className="text-input"
+                  value={urlInput}
+                  onChange={e => setUrlInput(e.target.value)}
+                  placeholder={tab === 'youtube' ? 'https://youtube.com/watch?v=...' : 'https://github.com/owner/repo'}
+                  disabled={phase === 'adding'}
+                />
+                <div className="field-help">
+                  {tab === 'youtube'
+                    ? 'Vi transkriberar videon och använder den vid quiz-generering.'
+                    : 'Vi läser README + valda filer och genererar tekniska frågor.'}
+                </div>
+              </>
+            )}
+          </div>
+
+          {materialError && <p className="error-msg" role="alert">{materialError}</p>}
+
+          {phase !== 'done' && (
+            <div className="input-foot">
+              <div className="input-foot__meta">
+                {tab === 'text' ? (
+                  <>
+                    <span><strong>{words}</strong> ord</span>
+                    <span><strong>{chars}</strong> tecken</span>
+                    <span>~ <strong>{estimatedQuestions}</strong> frågor</span>
+                  </>
+                ) : (
+                  <span>Materialet sparas i ditt kursbibliotek.</span>
+                )}
               </div>
+              <button
+                type="submit"
+                className="btn btn--primary btn--lg"
+                disabled={isAddDisabled}
+              >
+                {phase === 'adding'
+                  ? <><span className="spinner" /> Lägger till material...</>
+                  : <><Icon name="plus" size={14} /> Lägg till material</>
+                }
+              </button>
             </div>
           )}
+        </form>
+
+        {/* Success state */}
+        {phase === 'done' && (
+          <div className="material-success">
+            <div className="material-success__msg">Material tillagt i kursen.</div>
+            <div className="material-success__actions">
+              <button
+                type="button"
+                className="btn btn--secondary btn--lg"
+                onClick={handleReset}
+                disabled={quizPhase !== 'idle'}
+              >
+                Lägg till mer material
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary btn--lg"
+                onClick={handleGenerateQuiz}
+                disabled={quizPhase !== 'idle'}
+              >
+                <Icon name="sparkle" size={14} /> Generera quiz
+              </button>
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Quiz generation overlay — visas under quiz-gen-processen */}
+      {quizPhase !== 'idle' && (
+        <div className="quiz-gen-status" role="status" aria-live="polite">
+          <div className="quiz-gen-status__step quiz-gen-status__step--done">
+            <Icon name="check" size={14} /> Material samlade
+          </div>
+          <div className={
+            'quiz-gen-status__step' +
+            (quizPhase === 'generating' ? ' quiz-gen-status__step--active' : ' quiz-gen-status__step--done')
+          }>
+            {quizPhase === 'generating'
+              ? <><span className="spinner spinner--dark" /> AI genererar frågor <span className="quiz-gen-status__hint">(15–20 sek)</span></>
+              : <><Icon name="check" size={14} /> AI klar</>
+            }
+          </div>
+          {quizPhase === 'starting' && (
+            <div className="quiz-gen-status__step quiz-gen-status__step--active">
+              <span className="spinner spinner--dark" /> Startar quiz...
+            </div>
+          )}
+          {quizError && <p className="error-msg" role="alert" style={{ marginTop: 12 }}>{quizError}</p>}
+        </div>
+      )}
+
+      {/* Quiz CTA — visas i idle-state om material finns */}
+      {quizPhase === 'idle' && phase !== 'done' && course && (hasMaterial || hasQuiz) && (
+        <div className="quiz-cta">
+          {hasQuiz ? (
+            <>
+              <div className="quiz-cta__text">
+                <div className="quiz-cta__label">Quiz redo</div>
+                <div className="quiz-cta__desc">Starta ett nytt quiz baserat på ditt material.</div>
+              </div>
+              {quizError && <p className="error-msg" role="alert">{quizError}</p>}
+              <button className="btn btn--primary" onClick={handleStartAttempt}>
+                <Icon name="play" size={14} /> Starta quiz
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="quiz-cta__text">
+                <div className="quiz-cta__label">Generera ditt första quiz</div>
+                <div className="quiz-cta__desc">AI skapar 6–12 frågor från ditt material (15–20 sek).</div>
+              </div>
+              {quizError && <p className="error-msg" role="alert">{quizError}</p>}
+              <button className="btn btn--primary" onClick={handleGenerateQuiz}>
+                <Icon name="sparkle" size={14} /> Generera quiz
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Material i kursen */}
       <div className="materials-section">

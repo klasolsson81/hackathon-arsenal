@@ -47,27 +47,31 @@ public sealed class GenerateQuizHandler(
         };
         db.Quizzes.Add(quiz);
 
+        // Create concepts first so we can link questions by ConceptIndex
+        var conceptEntities = generated.Concepts.Select(c => new Concept
+        {
+            Id = Guid.NewGuid(),
+            CourseId = command.CourseId,
+            Name = c.Name,
+            Description = c.Description
+        }).ToList();
+        db.Concepts.AddRange(conceptEntities);
+
         foreach (var q in generated.Questions)
         {
+            Guid? conceptId = null;
+            if (q.ConceptIndex is >= 0 && q.ConceptIndex < conceptEntities.Count)
+                conceptId = conceptEntities[q.ConceptIndex.Value].Id;
+
             db.Questions.Add(new Question
             {
                 Id = Guid.NewGuid(),
                 QuizId = quiz.Id,
+                ConceptId = conceptId,
                 Text = q.Text,
                 Options = q.Options,
                 CorrectOptionIndex = q.CorrectOptionIndex,
                 Explanation = q.Explanation
-            });
-        }
-
-        foreach (var c in generated.Concepts)
-        {
-            db.Concepts.Add(new Concept
-            {
-                Id = Guid.NewGuid(),
-                CourseId = command.CourseId,
-                Name = c.Name,
-                Description = c.Description
             });
         }
 

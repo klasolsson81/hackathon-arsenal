@@ -247,6 +247,125 @@ Start a new quiz session for a course. Uses the most recently generated quiz.
 
 ---
 
+### GET /api/courses/{id}/concepts
+List all concepts for a course with per-concept mastery stats.
+
+**Response 200**
+```json
+[
+  {
+    "id": "concept-guid...",
+    "name": "Dependency Injection",
+    "questionCount": 3,
+    "correctAnswers": 7,
+    "totalAnswers": 10,
+    "masteryPercent": 70.0,
+    "status": "ok"
+  }
+]
+```
+
+`status` — `"untested"` (never answered), `"weak"` (< 50 %), `"ok"` (50–79 %), `"strong"` (≥ 80 %).  
+Returns empty list if no concepts exist (no quiz generated yet).
+
+---
+
+### GET /api/courses/{id}/concepts/{conceptId}
+Get detailed info about a single concept: AI-generated explanation, key points, linked materials, and mastery stats.  
+AI response is cached per `conceptId` for 10 minutes.
+
+**Response 200**
+```json
+{
+  "id": "concept-guid...",
+  "name": "JWT & Autentisering",
+  "explanation": "JWT (JSON Web Token) är en standard för...",
+  "keyPoints": [
+    "Tre delar: header, payload, signature",
+    "Stateless authentication",
+    "Signeras med en hemlig nyckel eller asymmetriskt nyckelpar"
+  ],
+  "materials": [
+    {
+      "id": "mat-guid...",
+      "fileName": "PDF document",
+      "materialType": "PDF",
+      "createdAt": "2026-05-04T10:00:00Z"
+    }
+  ],
+  "mastery": {
+    "questionCount": 6,
+    "correctAnswers": 2,
+    "totalAnswers": 6,
+    "masteryPercent": 33.3,
+    "status": "weak"
+  }
+}
+```
+
+`explanation` / `keyPoints` — may be `null` if AI is unavailable.  
+`materials` — only materials linked via quizzes that generated questions for this concept (may be empty).  
+`mastery.status` — `"untested"` (no answers yet), `"weak"` (< 50 %), `"ok"` (50–79 %), `"strong"` (≥ 80 %).
+
+**Response 404**
+```json
+{ "code": "NOT_FOUND", "message": "Concept not found in this course." }
+```
+
+---
+
+### GET /api/courses/{id}/overview
+AI-generated course overview with weakest/strongest concept and a study recommendation.  
+Response is cached per courseId for 5 minutes.
+
+**Response 200**
+```json
+{
+  "summary": "Du har goda kunskaper om HTTP men behöver träna mer på Middleware.",
+  "weakestConceptName": "Middleware",
+  "weakestConceptMastery": 28.5,
+  "strongestConceptName": "Dependency Injection",
+  "strongestConceptMastery": 95.0,
+  "recommendation": "Fokusera på Middleware — börja med ett riktat övningstillfälle."
+}
+```
+
+`summary`, `recommendation` — may be `null` if AI is unavailable or course has no material.  
+`weakestConceptName` / `strongestConceptName` — may be `null` if no concepts have been tested.
+
+**Response 404** — course not found
+
+---
+
+### POST /api/courses/{id}/exercises
+Start a targeted exercise on a specific concept. Reuses ≥ 3 existing questions for that concept,  
+or calls AI to generate new ones if fewer than 3 exist.
+
+**Body**
+```json
+{ "conceptId": "concept-guid..." }
+```
+
+**Response 201**
+```json
+{
+  "quizId": "quiz-guid...",
+  "questionCount": 5,
+  "conceptName": "Middleware"
+}
+```
+
+Use the returned `quizId` to start an attempt: `POST /api/courses/{id}/attempts` will use the latest quiz.
+
+**Errors**
+| Code | Meaning |
+|---|---|
+| `NOT_FOUND` | Concept not found in this course |
+| `NO_MATERIAL` | No material available to generate questions from |
+| `AI_ERROR` | AI generation failed |
+
+---
+
 ### GET /api/courses/{id}/progress
 Get detailed progress stats for a course.
 
@@ -362,6 +481,15 @@ Use this between jury demos to start clean. Safe to call multiple times.
 4. `POST /api/courses/{id}/attempts` — start attempt on latest quiz
 5. `POST /api/attempts/{id}/answers` — submit answers
 6. Repeat step 3–5 as needed
+
+**Concept-based study flow**
+
+1. `GET /api/courses/{id}/concepts` — see mastery per concept
+2. `GET /api/courses/{id}/concepts/{conceptId}` — read AI explanation + key points before practicing
+3. `GET /api/courses/{id}/overview` — get AI-generated study summary and recommendation
+4. `POST /api/courses/{id}/exercises` — start targeted exercise on a specific concept
+5. `POST /api/courses/{id}/attempts` — start attempt on the newly created exercise quiz
+6. `POST /api/attempts/{id}/answers` — submit answers
 
 ---
 

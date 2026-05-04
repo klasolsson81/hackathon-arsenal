@@ -56,6 +56,18 @@ export interface AddGithubMaterialInput {
   repoUrl: string
 }
 
+export interface MaterialAddedDto {
+  materialId: string
+  fileName: string
+  type: string
+  contentLength: number
+}
+
+export interface GenerateQuizDto {
+  quizId: string
+  questionCount: number
+}
+
 export interface SubmitAnswerInput {
   questionId: string
   selectedOptionIndex: number
@@ -78,7 +90,58 @@ export interface MaterialSummaryDto {
   questionCount: number
 }
 
+export interface CourseOverviewDto {
+  summary: string | null
+  weakestConceptName: string | null
+  weakestConceptMastery: number | null
+  strongestConceptName: string | null
+  strongestConceptMastery: number | null
+  recommendation: string | null
+}
+
+export type ConceptStatus = 'untested' | 'weak' | 'ok' | 'strong'
+
+export interface ConceptMasteryDto {
+  id: string
+  name: string
+  questionCount: number
+  correctAnswers: number
+  totalAnswers: number
+  masteryPercent: number
+  status: ConceptStatus
+}
+
+export interface ExerciseStartedDto {
+  quizId: string
+  questionCount: number
+  conceptName: string
+}
+
 export interface ApiError {
   code: string
   message: string
+}
+
+export interface ConceptMaterialDto {
+  id: string
+  fileName: string
+  materialType: 'Text' | 'PDF' | 'YouTube' | 'GitHub'
+  createdAt: string
+}
+
+export interface ConceptMasteryDetailDto {
+  questionCount: number
+  correctAnswers: number
+  totalAnswers: number
+  masteryPercent: number
+  status: ConceptStatus
+}
+
+export interface ConceptDetailDto {
+  id: string
+  name: string
+  explanation: string | null
+  keyPoints: string[] | null
+  materials: ConceptMaterialDto[]
+  mastery: ConceptMasteryDetailDto
 }

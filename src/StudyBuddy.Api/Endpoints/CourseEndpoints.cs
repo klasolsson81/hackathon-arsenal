@@ -7,10 +7,14 @@ using StudyBuddy.Application.Courses.Queries.GetCourse;
 using StudyBuddy.Application.Courses.Queries.GetCourses;
 using StudyBuddy.Application.Courses.Queries.GetCourseProgress;
 using StudyBuddy.Application.Courses.Queries.GetCourseMaterials;
+using StudyBuddy.Application.Courses.Queries.GetCourseConcepts;
+using StudyBuddy.Application.Courses.Queries.GetCourseOverview;
+using StudyBuddy.Application.Courses.Queries.GetConceptDetail;
 using StudyBuddy.Application.Attempts.Commands.StartAttempt;
 using StudyBuddy.Application.Courses.Commands.AddYoutubeMaterial;
 using StudyBuddy.Application.Courses.Commands.AddGithubMaterial;
 using StudyBuddy.Application.Quizzes.Commands.GenerateQuiz;
+using StudyBuddy.Application.Exercises.Commands.StartExercise;
 using StudyBuddy.Domain.Enums;
 
 namespace StudyBuddy.Api.Endpoints;
@@ -138,6 +142,38 @@ public static class CourseEndpoints
                 ? Results.Created($"/api/courses/{id}/quizzes/{result.Value!.QuizId}", new { quizId = result.Value.QuizId, questionCount = result.Value.QuestionCount })
                 : Results.BadRequest(new { code = result.ErrorCode, message = result.ErrorMessage });
         });
+
+        group.MapGet("{id:guid}/concepts", async (Guid id, IMediator mediator, CancellationToken ct) =>
+        {
+            var concepts = await mediator.Send(new GetCourseConceptsQuery(id), ct);
+            return Results.Ok(concepts);
+        });
+
+        group.MapGet("{id:guid}/overview", async (Guid id, IMediator mediator, CancellationToken ct) =>
+        {
+            var overview = await mediator.Send(new GetCourseOverviewQuery(id), ct);
+            return overview is null ? Results.NotFound() : Results.Ok(overview);
+        });
+
+        group.MapGet("{id:guid}/concepts/{conceptId:guid}", async (Guid id, Guid conceptId, IMediator mediator, CancellationToken ct) =>
+        {
+            var detail = await mediator.Send(new GetConceptDetailQuery(id, conceptId), ct);
+            return detail is null
+                ? Results.NotFound(new { code = "NOT_FOUND", message = "Concept not found in this course." })
+                : Results.Ok(detail);
+        });
+
+        group.MapPost("{id:guid}/exercises", async (
+            Guid id,
+            StartExerciseRequest request,
+            IMediator mediator,
+            CancellationToken ct) =>
+        {
+            var result = await mediator.Send(new StartExerciseCommand(id, request.ConceptId), ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/attempts/{result.Value!.QuizId}", result.Value)
+                : Results.BadRequest(new { code = result.ErrorCode, message = result.ErrorMessage });
+        });
     }
 
     public static IResult? ValidatePdfFile(IFormFile file)
@@ -164,3 +200,4 @@ public record AddMaterialRequest(MaterialType Type, string Content);
 public record AddYoutubeRequest(string YoutubeUrl);
 public record AddGithubRequest(string RepoUrl);
 public record GenerateQuizRequest(List<Guid>? MaterialIds);
+public record StartExerciseRequest(Guid ConceptId);
