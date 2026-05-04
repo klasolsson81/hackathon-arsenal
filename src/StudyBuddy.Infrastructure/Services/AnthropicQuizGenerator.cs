@@ -11,7 +11,7 @@ namespace StudyBuddy.Infrastructure.Services;
 public class AnthropicQuizGenerator(HttpClient httpClient, IConfiguration config) : IAiQuizGenerator
 {
     private const string ApiUrl = "https://api.anthropic.com/v1/messages";
-    private const string Model = "claude-sonnet-4-6";
+    private string Model => config["Anthropic:Model"] ?? "claude-sonnet-4-6";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

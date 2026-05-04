@@ -34,6 +34,8 @@ public static class DependencyInjection
 
         services.AddHttpClient<IGithubContentFetcher, GithubContentFetcher>();
 
+        services.AddScoped<IPdfTextExtractor, PdfTextExtractor>();
+
         return services;
     }
 }

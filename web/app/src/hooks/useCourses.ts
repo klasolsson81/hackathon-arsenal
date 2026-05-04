@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { api } from '@/lib/api'
-import type { CourseDto, CourseDetailDto, CreateCourseInput, AddMaterialInput, AttemptDto } from '@/types/api'
+import { api, ApiError } from '@/lib/api'
+import type { CourseDto, CourseDetailDto, CourseProgressDto, CreateCourseInput, AddMaterialInput, AddYoutubeMaterialInput, AddGithubMaterialInput, AttemptDto, MaterialSummaryDto } from '@/types/api'
 
 const COURSES_KEY = ['courses'] as const
 
@@ -37,6 +37,78 @@ export function useAddMaterial(courseId: string) {
         body: JSON.stringify(input),
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['courses', courseId] }),
+  })
+}
+
+export function useAddYoutubeMaterial(courseId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: AddYoutubeMaterialInput) =>
+      api<{ quizId: string }>(`/courses/${courseId}/materials/youtube`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['courses', courseId] }),
+  })
+}
+
+export function useAddGithubMaterial(courseId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: AddGithubMaterialInput) =>
+      api<{ quizId: string }>(`/courses/${courseId}/materials/github`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['courses', courseId] }),
+  })
+}
+
+export function useAddPdfMaterial(courseId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ file }: { file: File }) => {
+      const form = new FormData()
+      form.append('file', file)
+      const res = await fetch(`/api/courses/${courseId}/materials/pdf`, {
+        method: 'POST',
+        body: form,
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({ code: 'UNKNOWN', message: res.statusText }))
+        throw new ApiError(res.status, data.code ?? 'UNKNOWN', data.message ?? res.statusText)
+      }
+      return res.json() as Promise<{ quizId: string }>
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['courses', courseId] }),
+  })
+}
+
+export function useMaterials(courseId: string) {
+  return useQuery({
+    queryKey: ['courses', courseId, 'materials'],
+    queryFn: () => api<MaterialSummaryDto[]>(`/courses/${courseId}/materials`),
+    enabled: !!courseId,
+  })
+}
+
+export function useDeleteMaterial(courseId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (materialId: string) =>
+      api<void>(`/courses/${courseId}/materials/${materialId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['courses', courseId, 'materials'] })
+      qc.invalidateQueries({ queryKey: ['courses', courseId] })
+    },
+  })
+}
+
+export function useCourseProgress(courseId: string) {
+  return useQuery({
+    queryKey: ['courses', courseId, 'progress'],
+    queryFn: () => api<CourseProgressDto>(`/courses/${courseId}/progress`),
+    enabled: !!courseId,
   })
 }
 

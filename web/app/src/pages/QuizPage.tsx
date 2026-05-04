@@ -19,36 +19,39 @@ export default function QuizPage() {
   const { data: attempt, isLoading, error } = useAttempt(attemptId!)
   const submitAnswer = useSubmitAnswer(attemptId!)
 
-  const [currentIndex, setCurrentIndex] = useState(0)
+  const storageKey = `quiz-progress-${attemptId}`
+
+  const [currentIndex, setCurrentIndex] = useState<number>(() => {
+    try {
+      const s = sessionStorage.getItem(storageKey)
+      const p = s ? JSON.parse(s) : null
+      return (p?.index ?? 0) > 0 ? (p.index as number) : 0
+    } catch { return 0 }
+  })
   const [picked, setPicked] = useState<number | null>(null)
   const [submitted, setSubmitted] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [answers, setAnswers] = useState<AnswerRecord[]>([])
+  const [answers, setAnswers] = useState<AnswerRecord[]>(() => {
+    try {
+      const s = sessionStorage.getItem(storageKey)
+      const p = s ? JSON.parse(s) : null
+      return Array.isArray(p?.savedAnswers) && p.savedAnswers.length > 0 ? (p.savedAnswers as AnswerRecord[]) : []
+    } catch { return [] }
+  })
   const [simpleExplanation, setSimpleExplanation] = useState<string | null>(null)
   const [loadingExplain, setLoadingExplain] = useState(false)
-  const [done, setDone] = useState(false)
+  const [done, setDone] = useState<boolean>(() => {
+    try {
+      const s = sessionStorage.getItem(storageKey)
+      const p = s ? JSON.parse(s) : null
+      return (p?.done as boolean) ?? false
+    } catch { return false }
+  })
   const [masteryBarWidth, setMasteryBarWidth] = useState(0)
 
   const nextBtnRef = useRef<HTMLButtonElement>(null)
-  const storageKey = `quiz-progress-${attemptId}`
   const currentQuestion = attempt?.questions[currentIndex]
   const explainMutation = useExplainSimple(currentQuestion?.id ?? '')
-
-  // Restore sessionStorage progress
-  useEffect(() => {
-    const saved = sessionStorage.getItem(storageKey)
-    if (!saved) return
-    try {
-      const { index, savedAnswers, done: d } = JSON.parse(saved) as {
-        index: number
-        savedAnswers: AnswerRecord[]
-        done: boolean
-      }
-      if (index > 0) setCurrentIndex(index)
-      if (savedAnswers?.length > 0) setAnswers(savedAnswers)
-      if (d) setDone(true)
-    } catch { /* ignore */ }
-  }, [storageKey])
 
   // Persist progress
   useEffect(() => {

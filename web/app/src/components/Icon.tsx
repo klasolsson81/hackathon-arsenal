@@ -1,4 +1,4 @@
-type IconName =
+export type IconName =
   | 'book' | 'plus' | 'play' | 'stats' | 'settings'
   | 'arrow-right' | 'arrow-left' | 'chevron-right'
   | 'check' | 'x' | 'text' | 'pdf' | 'youtube' | 'github'

@@ -16,13 +16,21 @@ public sealed class StartAttemptHandler(IAppDbContext db, IDateTimeProvider time
         if (!courseExists)
             return Result.Failure<AttemptDto>("NOT_FOUND", $"Course {command.CourseId} not found");
 
+        var latestQuiz = await db.Quizzes
+            .Where(q => q.CourseId == command.CourseId)
+            .OrderByDescending(q => q.GeneratedAt)
+            .FirstOrDefaultAsync(ct);
+
+        if (latestQuiz is null)
+            return Result.Failure<AttemptDto>("NO_QUIZ", "No quiz available for this course. Generate a quiz first.");
+
         var questions = await db.Questions
             .AsNoTracking()
-            .Where(q => q.Quiz!.CourseId == command.CourseId)
+            .Where(q => q.QuizId == latestQuiz.Id)
             .ToListAsync(ct);
 
         if (questions.Count == 0)
-            return Result.Failure<AttemptDto>("NO_QUESTIONS", "This course has no questions yet. Add some material first.");
+            return Result.Failure<AttemptDto>("NO_QUESTIONS", "This quiz has no questions.");
 
         var attempt = new Attempt
         {

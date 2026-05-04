@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { useCourses, useCreateCourse } from '@/hooks/useCourses'
 import { Icon } from '@/components/Icon'
 
 export default function CoursesPage() {
   const { data: courses, isLoading, error } = useCourses()
   const createCourse = useCreateCourse()
-  const navigate = useNavigate()
+  const navigate = useNavigate() // used for post-create redirect
 
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
@@ -132,10 +132,10 @@ export default function CoursesPage() {
                 const mastery = Math.round(course.masteryPercentage)
                 const ready = course.masteryPercentage >= 85
                 return (
-                  <button
+                  <Link
                     key={course.id}
+                    to={`/courses/${course.id}`}
                     className="course-card"
-                    onClick={() => navigate(`/courses/${course.id}`)}
                   >
                     <div>
                       <div className="course-card__title">{course.name}</div>
@@ -164,7 +164,7 @@ export default function CoursesPage() {
                     <div className="course-card__chev">
                       <Icon name="chevron-right" size={18} />
                     </div>
-                  </button>
+                  </Link>
                 )
               })}
           </div>

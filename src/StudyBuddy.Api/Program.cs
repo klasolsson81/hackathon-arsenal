@@ -38,3 +38,5 @@ app.MapAttemptEndpoints();
 app.MapDemoEndpoints();
 
 app.Run();
+
+public partial class Program { }

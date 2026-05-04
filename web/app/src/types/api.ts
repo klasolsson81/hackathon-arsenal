@@ -48,9 +48,34 @@ export interface AddMaterialInput {
   content: string
 }
 
+export interface AddYoutubeMaterialInput {
+  youtubeUrl: string
+}
+
+export interface AddGithubMaterialInput {
+  repoUrl: string
+}
+
 export interface SubmitAnswerInput {
   questionId: string
   selectedOptionIndex: number
+}
+
+export interface CourseProgressDto {
+  totalQuestions: number
+  attempted: number
+  correct: number
+  masteryPercent: number
+  streak: number
+  readiness: 'redo' | 'fortsätt plugga'
+}
+
+export interface MaterialSummaryDto {
+  id: string
+  fileName: string
+  materialType: 'Text' | 'PDF' | 'YouTube' | 'GitHub'
+  createdAt: string
+  questionCount: number
 }
 
 export interface ApiError {

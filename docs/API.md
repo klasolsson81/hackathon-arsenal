@@ -1,7 +1,7 @@
 # StudyBuddy v2 — API Reference
 
-Base URL (dev): `http://localhost:5000`
-Interactive docs: `http://localhost:5000/scalar/v1`
+Base URL (dev): `http://localhost:5095`
+Interactive docs: `http://localhost:5095/scalar/v1`
 
 All responses are JSON. Errors follow `{ "code": "ERROR_CODE", "message": "Human-readable message" }`.
 
@@ -67,7 +67,7 @@ Create a new course.
 ---
 
 ### POST /api/courses/{id}/materials
-Add plain text (or PDF-extracted text) as material. Triggers AI quiz generation.
+Add plain text as material. Stores content in DB only — does not trigger AI.
 
 **Body**
 ```json
@@ -81,7 +81,7 @@ Add plain text (or PDF-extracted text) as material. Triggers AI quiz generation.
 
 **Response 201**
 ```json
-{ "quizId": "a1b2c3..." }
+{ "materialId": "a1b2c3..." }
 ```
 
 **Errors**
@@ -89,12 +89,11 @@ Add plain text (or PDF-extracted text) as material. Triggers AI quiz generation.
 |---|---|
 | `VALIDATION` | Content is empty |
 | `NOT_FOUND` | Course does not exist |
-| `AI_ERROR` | AI generation failed or timed out (fallback: re-try or check API key) |
 
 ---
 
 ### POST /api/courses/{id}/materials/youtube
-Fetch a YouTube video transcript and generate quiz questions from it.
+Fetch a YouTube video transcript and store as material. Does not trigger AI.
 
 **Body**
 ```json
@@ -103,7 +102,7 @@ Fetch a YouTube video transcript and generate quiz questions from it.
 
 **Response 201**
 ```json
-{ "quizId": "a1b2c3..." }
+{ "materialId": "a1b2c3..." }
 ```
 
 **Errors**
@@ -113,12 +112,11 @@ Fetch a YouTube video transcript and generate quiz questions from it.
 | `NOT_FOUND` | Course does not exist |
 | `NO_CAPTIONS` | Video has no subtitles/captions — try a video with CC enabled |
 | `YOUTUBE_ERROR` | Could not fetch video (private, deleted, or network error) |
-| `AI_ERROR` | AI generation failed or timed out |
 
 ---
 
 ### POST /api/courses/{id}/materials/github
-Fetch README and root-level `.md` files from a GitHub repo and generate quiz questions.
+Fetch README and root-level `.md` files from a GitHub repo and store as material. Does not trigger AI.
 
 **Body**
 ```json
@@ -127,7 +125,7 @@ Fetch README and root-level `.md` files from a GitHub repo and generate quiz que
 
 **Response 201**
 ```json
-{ "quizId": "a1b2c3..." }
+{ "materialId": "a1b2c3..." }
 ```
 
 **Errors**
@@ -137,12 +135,89 @@ Fetch README and root-level `.md` files from a GitHub repo and generate quiz que
 | `NOT_FOUND` | Course does not exist |
 | `NO_CONTENT` | Repo has no README or Markdown files |
 | `GITHUB_ERROR` | Repo not found, private, or network error (anonymous rate limit: 60 req/h) |
-| `AI_ERROR` | AI generation failed or timed out |
+
+---
+
+### POST /api/courses/{id}/materials/pdf
+Upload a PDF file. Extracts text and stores as material. Does not trigger AI.
+
+Accepts `multipart/form-data`. Field name: `file`.
+
+Content-Type validation: accepts `application/pdf`, `application/octet-stream`, or any content-type if filename ends with `.pdf`.
+
+**Response 201**
+```json
+{ "materialId": "a1b2c3..." }
+```
+
+**Errors**
+| Code | Meaning |
+|---|---|
+| `PDF_TOO_LARGE` | File exceeds 10 MB |
+| `VALIDATION` | Filename missing or not a PDF |
+| `NOT_FOUND` | Course does not exist |
+| `PDF_EMPTY` | PDF contains no extractable text (scanned image PDF) |
+| `PDF_ERROR` | Could not read PDF file |
+
+---
+
+### GET /api/courses/{id}/materials
+List all materials added to a course.
+
+**Response 200**
+```json
+[
+  {
+    "id": "mat-guid...",
+    "fileName": "PDF document",
+    "materialType": "PDF",
+    "createdAt": "2026-05-04T10:00:00Z",
+    "questionCount": 0
+  }
+]
+```
+
+Note: `questionCount` reflects questions from quizzes linked to this specific material (legacy). For quizzes generated via `POST /quizzes`, use `GET /courses/{id}` to see total question count.
+
+---
+
+### DELETE /api/courses/{id}/materials/{materialId}
+Delete a material from a course.
+
+**Response 204** — deleted
+
+**Response 404** — material not found for this course
+
+---
+
+### POST /api/courses/{id}/quizzes
+Generate a quiz from the course's materials using AI. This is the explicit AI-generation step.
+
+**Body** (optional)
+```json
+{ "materialIds": ["guid-1", "guid-2"] }
+```
+
+Omit body or set `materialIds` to null/empty to generate from **all** materials in the course.
+
+**Response 201**
+```json
+{ "quizId": "quiz-guid...", "questionCount": 8 }
+```
+
+Takes 10–20 seconds. Generates questions and concepts from concatenated material content.
+
+**Errors**
+| Code | Meaning |
+|---|---|
+| `NOT_FOUND` | Course does not exist |
+| `NO_MATERIAL` | Course has no material — add material first |
+| `AI_ERROR` | AI generation failed or timed out (check API key) |
 
 ---
 
 ### POST /api/courses/{id}/attempts
-Start a new quiz session for a course. Returns all questions for the course.
+Start a new quiz session for a course. Uses the most recently generated quiz.
 
 **Body** — none
 
@@ -167,7 +242,8 @@ Start a new quiz session for a course. Returns all questions for the course.
 | Code | Meaning |
 |---|---|
 | `NOT_FOUND` | Course does not exist |
-| `NO_QUESTIONS` | Course exists but has no questions yet — add material first |
+| `NO_QUIZ` | No quiz generated yet — call `POST /quizzes` first |
+| `NO_QUESTIONS` | Quiz exists but has no questions |
 
 ---
 
@@ -278,6 +354,17 @@ Use this between jury demos to start clean. Safe to call multiple times.
 
 ---
 
+## Typical flow (new architecture)
+
+1. `POST /api/courses` — create course
+2. `POST /api/courses/{id}/materials` (or `/pdf`, `/youtube`, `/github`) — add material (fast, < 2 s)
+3. `POST /api/courses/{id}/quizzes` — generate quiz from material (10–20 s, AI call)
+4. `POST /api/courses/{id}/attempts` — start attempt on latest quiz
+5. `POST /api/attempts/{id}/answers` — submit answers
+6. Repeat step 3–5 as needed
+
+---
+
 ## Error format
 
 All `4xx` errors return:
@@ -292,7 +379,7 @@ All `4xx` errors return:
 
 | Value | Name | Source |
 |---|---|---|
-| `0` | Text | Plain text or PDF-extracted text |
-| `1` | PDF | Reserved (use type 0 with extracted text for now) |
+| `0` | Text | Plain text |
+| `1` | PDF | PDF upload (text extracted) |
 | `2` | YouTube | Transcript fetched via YoutubeExplode |
 | `3` | GitHub | README + .md files fetched via GitHub REST API |
