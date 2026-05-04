@@ -108,6 +108,18 @@ Cut den. Demo det som funkar. Gör backup-grenen `pre-demo-rollback`.
 - **PostToolUse(Edit|Write)** → `auto-format.sh` (dotnet format / prettier, tyst)
 - **PreToolUse(Bash)** → `pre-push-gate.sh` blockerar `git push*`/`gh pr create*`/`gh pr merge*` om `.claude/logs/last-review-pass.txt` saknas eller är äldre än 30 min. Lösning: kör `/review` först.
 
+## 7.1 Hook-fallback om hooks inte fyrar (VS Code extension issue)
+
+Hooks fyrar deterministiskt när Claude Code körs i terminal (inkl. VS Codes integrerade terminal via Ctrl+`). Det finns ett känt issue där hooks INTE fyrar när Claude Code körs via VS Code sidofönster-extension.
+
+**Rekommendation:** Kör `claude` i VS Codes integrerade terminal, inte i extension-sidopanelen. Då fungerar både diff-vyn och hooks.
+
+**Om hooks ändå inte fyrar (du ser ingen auto-format-aktivitet på Edit/Write):**
+- Auto-format ersätts av: kör `dotnet format` och `npm run format` manuellt före commit (eller låt implementer-agenten göra det som sista steg)
+- Pre-push-gate ersätts av: använd ALLTID `/push-it` slash-command, aldrig rå `git push` eller `gh pr create`. /push-it kör reviewer-agenten explicit.
+
+Klas's disciplin imorgon: alltid `/push-it`, aldrig `git push` direkt — oavsett om hooks fyrar eller inte. Hooks är safety-net, /push-it är primärgrind.
+
 ## 8. Filer som CC ska be om bekräftelse innan ändring
 
 - `CLAUDE.md` (denna fil)

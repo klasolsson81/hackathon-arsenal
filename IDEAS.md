@@ -6,7 +6,46 @@
 
 ---
 
-## ★ 1. ResumeRadar — AI-driven CV-feedback i realtid
+## ★ 1. StudyBuddy v2 — AI-genererad pluggplan och quiz från ditt kursmaterial
+
+**Total score: 23/25**
+
+| Theme fit | Demo wow | Feasibility (4h) | Story | Sponsor |
+|---|---|---|---|---|
+| 5 | 5 | 4 | 5 | 4 |
+
+**Pitch:** "Jag är 44, omskolar mig till .NET-utvecklare. Varje vecka kommer material från Learnpoint — PDF:er, videos, YouTube-länkar, GitHub-repos — spritt överallt. Jag vet inte vad jag faktiskt kan inför tentan. StudyBuddy tar allt mitt material, sammanställer det per kurs, och ger mig en konkret pluggplan med quiz tills jag kan stoffet. Som körkortsteorin — du vet exakt när du är redo."
+
+**Story-vinkel:** Klas är användaren. Inte "vi byggde åt studenter", utan "jag byggde det jag själv behöver". Det här är pitchens guldnyckel — en 44-åring som omskolar sig och bygger exakt det verktyg han saknar. Juryn kan inte ifrågasätta relevansen.
+
+**MVP (måste vara klart, prioriterad ordning):**
+1. Text/PDF-input → AI extraherar nyckelkoncept → genererar 5–10 quiz-frågor (90 min)
+2. Quiz-flödet med direkt feedback per fråga (60 min)
+3. Progress-bar per "kurs" — visar "du kan X% av materialet" (30 min)
+4. Inkrementellt material — lägg till mer PDF/text till befintlig kurs (45 min)
+5. "Förklara enklare"-knapp på fel-svar (30 min)
+
+**Stretch (om tid finns, prioriterad ordning):**
+6. Slutbetyg / "redo för tentan"-vy med streak och stats (30 min)
+7. YouTube-länk → hämta transcript via youtube-transcript-api → samma pipeline (90 min)
+8. GitHub repo-länk → klon README + .md-filer → samma pipeline (60 min)
+9. Video-upload → Whisper-transkribering → samma pipeline (3h+, riktig stretch)
+
+> **Disciplinregel:** Prioriterad ordning är låst. Fastnar man 30 min på en feature → hoppa till nästa. Aldrig "bara 10 min till". Klockan är drottningen.
+
+**Wow-moment:** Klistra in en sida text → 8 sekunder senare flippar första quiz-kortet upp → svara → progress-bar fyller 12% → "Nästa kapitel: imorgon kl 16:00 enligt SM-2"
+
+**Tech-skiss:**
+- Domain: `Course`, `Material` (typ: PDF/Text/YouTube/GitHub/Video), `Concept`, `Quiz`, `Question`, `Attempt`, `MasteryScore`
+- AI-call: Anthropic eller OpenAI för concept-extraction + quiz-generation
+- Fallback om AI-API saknas: hårdkodade quiz för en seedad demo-kurs (kallas "demokurs: ASP.NET Core Web API" — pre-laddad i seedern)
+- Frontend: shadcn-baserad. Quiz-kort med flip-animation. Progress-bar prominent uppe.
+
+**Risk:** Medium. AI-quality på quiz-generation bär halva demon. Pre-seeda en demo-kurs som backup.
+
+---
+
+## ★ 2. ResumeRadar — AI-driven CV-feedback i realtid
 
 **Total score: 22/25**
 
@@ -25,28 +64,6 @@
 **Risk:** Låg — fallback till regelbaserad matcher utan AI om API-key saknas/är svår att skaffa.
 
 **Tech-skiss:** `Resume`, `JobAd`, `MatchAnalysis` entiteter. Endpoints: POST `/api/resumes`, POST `/api/match`. UI: 2-kolumns layout, vänster CV-textarea, höger jobbannons + match-resultat med animerad reveal.
-
----
-
-## ★ 2. StudyBuddy — Pluggkompis med spaced repetition + AI-quiz
-
-**Total score: 21/25**
-
-| Theme fit | Demo wow | Feasibility (4h) | Story | Sponsor |
-|---|---|---|---|---|
-| 5 | 4 | 4 | 5 | 3 |
-
-**Pitch:** "Klistra in dina föreläsningsanteckningar — få automatiskt genererade flashcards och quiz, schemalagda för imorgon, nästa vecka, om en månad. Du pluggar smartare, inte hårdare."
-
-**Kärnfeature:** Notes-input (textarea) → AI eller regelbaserad nyckelord-extrahering → flashcards genereras → quiz-mode (klicka rätt svar av 4) → spaced-repetition-schemaläggare ("nästa övning: imorgon 16:00").
-
-**Wow-moment:** Anteckningar fyller en sida → klick på "Skapa quiz" → kort flippar fram en åt gången, du svarar, system räknar ut när du ska se kortet igen baserat på SM-2-algoritmen. Synlig "ditt nästa pluggpass: imorgon 16:32" som klimax.
-
-**Sponsor-fit:** EdTech-sponsorer (om sådana finns), Microsoft Learn, Anthropic/OpenAI för quiz-generation.
-
-**Risk:** Medium — quiz-generation måste se intelligent ut. Fallback: pre-seedade exempel-quiz för demo.
-
-**Tech-skiss:** `Note`, `Card`, `Review` entiteter. SM-2-algoritmen i Domain-layer (`Card.NextReview()`). UI: shadcn-baserad flashcard med flip-animation, kalender-vy för schema.
 
 ---
 
@@ -198,8 +215,10 @@
 - Idéer som behöver autentisering för att vara meningsfulla — auth är timer-sänka
 
 **Top-3-resonemanget:**
-- **#1 ResumeRadar** — story (Klas är själv jobbsökare), jury relaterar (alla har sökt jobb), wow är synligt på 5 sekunder, fallback till regelbaserad matcher om AI inte är tillgängligt = lägst risk
-- **#2 StudyBuddy** — story (vi är på en utbildningsinstitution), domän som juryn känner, mätbart värde ("plugga 30 % mindre tid")
+- **#1 StudyBuddy v2** — story-vinkeln (Klas är själv användaren — 44, omskolar sig, känner problemet i magen) gör pitchen omöjlig att fejka — det märks. Juryn på NBI Handelsakademin förstår omedelbart värdet. AI-quiz-pipeline är konkret och imponerande på 8 sekunder.
+- **#2 ResumeRadar** — story (Klas är själv jobbsökare), jury relaterar (alla har sökt jobb), wow är synligt på 5 sekunder, fallback till regelbaserad matcher om AI inte är tillgängligt = lägst risk
 - **#3 SafeWalk** — högsta wow per minut, två-fönsters-demo är aktiv, story är emotionellt stark
+
+> **Anpassningsnot:** StudyBuddy fungerar för många teman: utbildning, livslångt lärande, framtidens arbete, AI för gott, tillgänglighet, produktivitet. Om temat är t.ex. "klimat" eller "vård" — pivot till ResumeRadar eller SafeWalk istället. Ingen idé tvingas in.
 
 Om temat **starkt** drar mot något specifikt (t.ex. "framtidens vård"), invent on the spot enligt principerna ovan istället för att tvinga in en av dessa.

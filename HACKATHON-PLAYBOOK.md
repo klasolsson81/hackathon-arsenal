@@ -24,38 +24,40 @@ Resten driver agents/skills/commands. Behöver inget annat verktyg vara öppet �
 
 ## Tidslinje (minut för minut)
 
-### 09:00–09:30 — Samling, presentation, tema (30 min)
+### 09:00–09:15 — Intro, regler, mål (15 min)
 
 | Tid | Vad | Verktyg |
 |---|---|---|
-| 09:00 | Arrangörerna avslöjar tema | Anteckningsblock |
-| 09:10 | `/start-hack <tema>` → planner ger 3 idéer | Claude Code |
+| 09:00 | Arrangörerna presenterar tema, regler och mål | Anteckningsblock |
+| 09:10 | Anteckna nyckelord, identifiera tema-kategorin | Anteckningsblock |
+| 09:15 | Klart — direkt vidare till planering | — |
+
+**Mål:** vid 09:15 vet vi temat. Inga diskussioner, direkt till `/start-hack`.
+
+**Fail-state:** om temat är otydligt — välj **★ recommended** och kör. Indecision är dyrare än fel idé.
+
+### 09:15–10:00 — Problem, målgrupp, MVP, rolldelning (45 min)
+
+| Tid | Vad | Verktyg |
+|---|---|---|
+| 09:15 | `/start-hack <tema>` → planner ger 3 idéer | Claude Code |
 | 09:20 | Klas väljer idé → planner skriver `SPEC.md` | Claude Code |
-| 09:30 | SPEC.md läst igenom + commitad | Terminal |
+| 09:25 | SPEC.md läst igenom + commitad | Terminal |
+| 09:25 | `/design` → architect skriver `ARCHITECTURE.md` | Claude Code |
+| 09:35 | ARCHITECTURE.md godkänd av Klas | (manuell läsning) |
+| 09:35 | `/mockup` → CC ger Claude Design-prompt | Claude Code |
+| 09:36 | Klas öppnar claude.ai/design, klistrar prompt, itererar | Webbläsare |
+| 09:36 | PARALLELLT: `/scaffold` körs i CC | Claude Code + terminal |
+| 09:50 | Klas exporterar mockup till `docs/design-reference/` | Webbläsare |
+| 09:51 | `gh repo create` (privat) + initial commit + push | Terminal |
+| 09:55 | Smoke test: `dotnet build` ✓, `npm run dev` ✓, swagger laddar | Browser |
+| 10:00 | Allt klart för `/implement` | — |
 
-**Mål:** vid 09:30 finns SPEC.md med pitch + MVP-scope + demo flow + risk register.
+**Mål:** vid 10:00 finns `SPEC.md` + `ARCHITECTURE.md` commitade, grön repo på GitHub med tom-men-fungerande backend + frontend, och en designreferens i `docs/design-reference/`.
 
-**Fail-state:** om planner och Klas inte kommer överens på en idé inom 15 min — välj **★ recommended** och kör. Indecision är dyrare än fel idé.
+**Fail-state:** om scaffold inte är grön vid 10:00 — stoppa, fixa innan vidare. Ingenting byggs på en trasig grund.
 
-### 09:30–10:15 — Design + mockup + scaffold (parallellt) (45 min)
-
-| Tid | Vad | Verktyg |
-|---|---|---|
-| 09:30 | `/design` → architect skriver `SPEC.md` + `ARCHITECTURE.md` | Claude Code |
-| 09:45 | ARCHITECTURE.md godkänd av Klas | (manuell läsning) |
-| 09:45 | `/mockup` → CC ger Claude Design-prompt | Claude Code |
-| 09:46 | Klas öppnar claude.ai/design, klistrar prompt, itererar | Webbläsare |
-| 09:46 | PARALLELLT: `/scaffold` körs i CC | Claude Code + terminal |
-| 09:55 | Klas exporterar mockup till `docs/design-reference/` | Webbläsare |
-| 09:56 | `gh repo create` (privat) + initial commit + push | Terminal |
-| 10:05 | Smoke test: `dotnet build` ✓, `npm run dev` ✓, swagger laddar | Browser |
-| 10:15 | Allt klart för `/implement` | — |
-
-**Mål:** vid 10:15 finns en grön repo på GitHub med tom-men-fungerande backend + frontend, och en designreferens i `docs/design-reference/` som styr UI-byggandet.
-
-**Fail-state:** om scaffold inte är grön vid 10:15 — stoppa, fixa innan vidare. Ingenting byggs på en trasig grund.
-
-**Parallellitets-not:** SPEC.md → ARCHITECTURE.md är sekventiellt (~15 min). Sedan kör `/mockup` (CC ger prompt på 1 min) och `/scaffold` parallellt — Klas itererar mockupen i webbläsaren medan implementer scaffoldar i CC. Båda är klara ungefär samtidigt vid 09:55–10:00.
+**Parallellitets-not:** SPEC.md → ARCHITECTURE.md är sekventiellt (~10 min). Sedan kör `/mockup` och `/scaffold` parallellt — Klas itererar mockupen i webbläsaren medan implementer scaffoldar i CC.
 
 ### 10:00–11:30 — Core feature implementation (90 min)
 
@@ -74,20 +76,21 @@ Resten driver agents/skills/commands. Behöver inget annat verktyg vara öppet �
 
 **Fail-state:** om vi är efter schema vid 11:30 — cut den tredje MVP-featuren. Se "Cut-strategin" nedan.
 
-### 11:30–11:45 — Avstämning (15 min)
+### 11:30–12:00 — Testa, justera, säkra demo-del (30 min)
 
 - Kör `/review` om du inte just gjort det
-- Bedöm: ligger vi på schema mot 14:00-deadline? Yes/no.
-- Om no: vad cuttar vi från MVP? Uppdatera SPEC.md "Out of scope".
-- 5 min stretch + vatten + uppdatera mental modell
+- Testa hela demo-flödet end-to-end — wow-momentet måste funka nu
+- Bedöm: ligger vi på schema? Yes/no.
+- Om no: vad cuttar vi? Uppdatera SPEC.md "Out of scope". Se Cut-strategin.
+- 5 min stretch + vatten
 
-### 11:45–13:00 — Lunch + ev. continue (75 min)
+### 12:00–13:00 — Lunch (60 min)
 
-- Lunch ~30 min
-- Resterande 45 min: vidare på MVP-features eller börja på stretch om MVP är klar
+- Lunch ~45 min
+- Sista 15 min: kort genomgång av vad som återstår
 - **Inga arkitekturändringar efter lunch.** Bara feature-kod.
 
-### 13:00–14:00 — Slutfeature + polish (60 min)
+### 13:00–14:00 — Förbättra, fixa buggar, stabilisera (60 min)
 
 | Tid | Vad |
 |---|---|
@@ -99,23 +102,23 @@ Resten driver agents/skills/commands. Behöver inget annat verktyg vara öppet �
 
 **Mål:** vid 14:00 är all kod du visar för juryn redan skriven, testad, pushad. Det enda som sker mellan 14:00 och demon är dokumentation, screenshots, pitch-övning.
 
-### 14:00–14:45 — README, screenshots, pitch (45 min)
+### 14:00–14:30 — Förbered pitch och demo (30 min)
 
 `/demo-prep` triggar hela polish-flödet:
 
 | Tid | Vad |
 |---|---|
 | 14:00 | `/demo-prep` startar — implementer skriver README, planner skriver PITCH.md |
-| 14:15 | README.md med screenshots klar |
-| 14:25 | PITCH.md (3-min) klar — Klas läser igenom |
-| 14:30 | Backup-branch `pre-demo-rollback` skapad och pushad |
-| 14:30 | Skärm-capture-video av wow-moment med Win+G eller OBS |
-| 14:35 | Klas övar pitch en gång framför spegeln |
-| 14:40 | Smoke test: stäng allt, starta från noll, kör hela demo-flödet |
-| 14:45 | Buffer börjar |
+| 14:10 | README.md med screenshots klar |
+| 14:20 | PITCH.md (3-min) klar — Klas läser igenom |
+| 14:25 | Backup-branch `pre-demo-rollback` skapad och pushad |
+| 14:28 | Skärm-capture-video av wow-moment med Win+G eller OBS |
+| 14:30 | Överlämna till sista-test-fasen |
 
-### 14:45–15:00 — Buffer (15 min)
+### 14:30–15:00 — Sista test, backup-plan, presentation-redo (30 min)
 
+- Klas övar pitch en gång framför spegeln
+- Smoke test: stäng allt, starta från noll, kör hela demo-flödet
 - Inga nya features, inga refactors
 - Bara: bug-fix på saker som gör demon ful
 - Klas övar pitch en andra gång
@@ -173,6 +176,8 @@ Resten driver agents/skills/commands. Behöver inget annat verktyg vara öppet �
 ---
 
 ## Cut-strategin (när vi är efter schema)
+
+> Vi har 45 min mindre core-time än ursprunglig playbook. MVP-cut sker tidigare. Vid 11:00, om feature 1 inte är körbar end-to-end → cut feature 3 omedelbart.
 
 Prioriterad cut-ordning, från första-att-cuttas till sista:
 
@@ -234,5 +239,9 @@ Och under hela dagen, för spontana frågor:
 > **Skratta åt katastrofer.** Vi är på hackaton. Något kommer gå fel. Det är poängen.
 >
 > **Estetik bestäms en gång, kl 09:45.** Inte fyra gånger under dagen. Designreferensen är facit.
+>
+> **Juryn röstar TILLSAMMANS med deltagarna.** Story och pitch räknas på riktigt — inte bara teknik.
+>
+> **Backup-plan är obligatorisk:** spela in en demo-video runt 14:30 som backup.
 
 Lycka till imorgon.
